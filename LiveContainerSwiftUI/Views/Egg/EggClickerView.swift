@@ -66,8 +66,6 @@ struct EggClickerView: View {
 	@StateObject private var game = EggGame()
 	@State private var pops: [EggPop] = []
 	@State private var isPressed = false
-	@State private var holdTriggered = false
-	@State private var holdTask: Task<Void, Never>?
 	@State private var showPasscode = false
 	@State private var didUnlock = false
 
@@ -96,10 +94,9 @@ struct EggClickerView: View {
 				shop
 			}
 		}
+		.overlay(alignment: .topTrailing) { lockButton }
 		.onReceive(ticker) { _ in game.tick(0.1) }
 		.sheet(isPresented: $showPasscode, onDismiss: {
-			holdTriggered = false
-			isPressed = false
 			if didUnlock { onUnlock() }
 		}) {
 			EggPasscodeView {
@@ -107,6 +104,23 @@ struct EggClickerView: View {
 				showPasscode = false
 			}
 		}
+	}
+
+	private var lockButton: some View {
+		Button {
+			UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+			showPasscode = true
+		} label: {
+			Image(systemName: "lock.fill")
+				.font(.system(size: 17, weight: .semibold))
+				.foregroundStyle(Color(red: 0.55, green: 0.35, blue: 0.15))
+				.frame(width: 40, height: 40)
+				.background(Circle().fill(.ultraThinMaterial))
+		}
+		.buttonStyle(.plain)
+		.padding(.top, 8)
+		.padding(.trailing, 16)
+		.accessibilityLabel("Unlock")
 	}
 
 	private var header: some View {
@@ -165,25 +179,10 @@ struct EggClickerView: View {
 	private var pressGesture: some Gesture {
 		DragGesture(minimumDistance: 0, coordinateSpace: .named("egg"))
 			.onChanged { _ in
-				guard !isPressed, !holdTriggered else { return }
-				isPressed = true
-				holdTask?.cancel()
-				holdTask = Task { @MainActor in
-					try? await Task.sleep(nanoseconds: 5_000_000_000)
-					guard !Task.isCancelled else { return }
-					holdTriggered = true
-					isPressed = false
-					UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-					showPasscode = true
-				}
+				if !isPressed { isPressed = true }
 			}
 			.onEnded { value in
-				holdTask?.cancel()
-				holdTask = nil
-				let wasHold = holdTriggered
 				isPressed = false
-				holdTriggered = false
-				guard !wasHold else { return }
 				tap(at: value.location)
 			}
 	}
