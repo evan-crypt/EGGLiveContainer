@@ -169,12 +169,16 @@ void hook_readyPlugIns(id self, SEL _cmd, NSArray<PKHostPlugIn*>* plugins, bool 
 
 @end
 
+void setGuestPaths(NSURL *appURL, NSURL *containerURL) {
+    guestExtensionsAppURL = appURL;
+    guestExtensionsContainerURL = containerURL;
+}
+
 void NSExtensionGuestHooksInit(NSURL *appURL, NSURL *containerURL) {
 //    if (NSUserDefaults.isLiveProcess) return;
     dlopen("/System/Library/Frameworks/ExtensionFoundation.framework/ExtensionFoundation", RTLD_LAZY | RTLD_GLOBAL);
 
-    guestExtensionsAppURL = appURL;
-    guestExtensionsContainerURL = containerURL;
+    setGuestPaths(appURL, containerURL);
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wincompatible-function-pointer-types"

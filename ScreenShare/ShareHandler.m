@@ -4,100 +4,61 @@
 //
 
 #import <ReplayKit/ReplayKit.h>
-#import <mach/mach.h>
+#import <dlfcn.h>
 #import "../LiveContainer/LCSharedUtils.h"
-
-static double usedMemory(void) {
-	task_vm_info_data_t info;
-	mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
-	if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) != KERN_SUCCESS) return 0;
-	return info.phys_footprint / 1048576.0;
-}
-
-@interface NSUserDefaults(ScreenShare)
-+ (NSBundle *)lcMainBundle;
-@end
-
-@implementation NSUserDefaults(ScreenShare)
-
-+ (NSBundle *)lcMainBundle {
-	static NSBundle *bundle;
-	static dispatch_once_t once;
-	dispatch_once(&once, ^{
-		NSURL *url = NSBundle.mainBundle.bundleURL;
-		bundle = [NSBundle bundleWithURL:url.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent];
-	});
-	return bundle;
-}
-
-@end
+#import "../LiveContainer/LivePlugInSupport/LCShare.h"
 
 @interface ShareHandler : RPBroadcastSampleHandler
 @end
 
-@implementation ShareHandler {
-	NSURL *_file;
-	NSUInteger _frames;
-	NSUInteger _audio;
-	size_t _width;
-	size_t _height;
-	double _peak;
-	CFAbsoluteTime _lastSave;
+@implementation ShareHandler
+
++ (instancetype)allocWithZone:(struct _NSZone *)zone {
+	Class guest = LCShareGuestClass();
+	if (guest) return [guest allocWithZone:zone];
+	return [super allocWithZone:zone];
 }
 
 - (void)broadcastStartedWithSetupInfo:(NSDictionary<NSString *, NSObject *> *)setupInfo {
-	_file = [LCSharedUtils.appGroupPath URLByAppendingPathComponent:@"ScreenShare.plist"];
-	if (!_file) {
+	if (!LCSharedUtils.appGroupPath) {
 		NSString *text = @"No app group found. Reinstall and keep app extensions.";
 		[self finishBroadcastWithError:[NSError errorWithDomain:@"ScreenShare" code:1 userInfo:@{NSLocalizedDescriptionKey: text}]];
 		return;
 	}
-	[self save:@"Recording"];
+	LCShareState(@"Recording");
 }
 
 - (void)broadcastPaused {
-	[self save:@"Paused"];
+	LCShareState(@"Paused");
 }
 
 - (void)broadcastResumed {
-	[self save:@"Recording"];
+	LCShareState(@"Recording");
 }
 
 - (void)broadcastFinished {
-	[self save:@"Stopped"];
+	LCShareState(@"Stopped");
 }
 
 - (void)processSampleBuffer:(CMSampleBufferRef)buffer withType:(RPSampleBufferType)type {
-	@synchronized (self) {
-		if (type == RPSampleBufferTypeVideo) {
-			CVImageBufferRef image = CMSampleBufferGetImageBuffer(buffer);
-			if (!image) return;
-			_frames++;
-			_width = CVPixelBufferGetWidth(image);
-			_height = CVPixelBufferGetHeight(image);
-		} else {
-			_audio++;
-		}
-		if (CFAbsoluteTimeGetCurrent() - _lastSave >= 1) [self save:@"Recording"];
-	}
-}
-
-- (void)save:(NSString *)state {
-	@synchronized (self) {
-		if (!_file) return;
-		_lastSave = CFAbsoluteTimeGetCurrent();
-		_peak = MAX(_peak, usedMemory());
-		NSDictionary *info = @{
-			@"state": state,
-			@"frames": @(_frames),
-			@"audio": @(_audio),
-			@"width": @(_width),
-			@"height": @(_height),
-			@"peak": @(_peak),
-			@"date": NSDate.date
-		};
-		[info writeToURL:_file error:nil];
-	}
+	LCShareSample(buffer, type);
 }
 
 @end
+
+extern NSString *LCRunGuestExtension(NSDictionary *request, int argc, char *argv[], char *envp[], char *apple[]);
+
+int NSExtensionMain(int argc, char *argv[], char *envp[], char *apple[]) {
+	@autoreleasepool {
+		NSURL *file = LCShareFile(LCShareRequestFile);
+		NSDictionary *request = file ? [NSDictionary dictionaryWithContentsOfURL:file error:nil] : nil;
+		if (request) {
+			NSString *error = LCRunGuestExtension(request, argc, argv, envp, apple);
+			LCShareNote(@"could not run: %@", error ?: @"returned early");
+			LCShareState(@"Could not load");
+			return 1;
+		}
+	}
+	int (*original)(int, char **) = dlsym(RTLD_NEXT, "NSExtensionMain");
+	return original(argc, argv);
+}
