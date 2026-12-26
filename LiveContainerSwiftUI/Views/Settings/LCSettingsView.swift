@@ -160,6 +160,14 @@ struct LCSettingsView: View {
                 }
                 
                 Section {
+                    NavigationLink {
+                        LCScreenShareView()
+                    } label: {
+                        Text("Screen Share Test")
+                    }
+                }
+
+                Section {
                     if JITEnabler == .SideJITServer || JITEnabler == .JITStreamerEBLegacy {
                         HStack {
                             Text("lc.settings.JitAddress".loc)

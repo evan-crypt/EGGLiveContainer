@@ -26,6 +26,7 @@ void swizzle2(Class class, SEL originalAction, Class class2, SEL swizzledAction)
 
 NSURL* appContainerURL = 0;
 NSString* appContainerPath = 0;
+NSString* groupPrefsPath = 0;
 
 void NUDGuestHooksInit(void) {
     appContainerPath = [NSString stringWithUTF8String:getenv("HOME")];
@@ -124,6 +125,10 @@ bool isAppleIdentifier(NSString* identifier) {
     if(user == kCFPreferencesAnyUser) {
         user = kCFPreferencesCurrentUser;
     }
-    return [self hook_initWithDomain:domain user:user byHost:host containerPath:(__bridge CFStringRef)appContainerPath containingPreferences:arg5];
+    NSString* path = appContainerPath;
+    if(groupPrefsPath && [(__bridge NSString*)domain hasPrefix:@"group."]) {
+        path = groupPrefsPath;
+    }
+    return [self hook_initWithDomain:domain user:user byHost:host containerPath:(__bridge CFStringRef)path containingPreferences:arg5];
 }
 @end

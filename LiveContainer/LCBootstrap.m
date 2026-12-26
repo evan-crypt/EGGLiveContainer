@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include "../litehook/src/litehook.h"
 #import "Tweaks/Tweaks.h"
+#import "LivePlugInSupport/LCShare.h"
 #include <mach-o/ldsyms.h>
 
 extern char **environ;
@@ -292,6 +293,11 @@ NSString *LCRunGuestExtension(NSDictionary *request, int argc, char *argv[], cha
     NSFMGuestExtensionHooksInit(request[@"parentContainerPath"]);
     NSURLSCGuestHooksInit();
     GuestExtensionHooksInit();
+    BOOL isShare = [request[@"screenShare"] boolValue];
+    if (isShare) {
+        SecItemGuestHooksInit();
+        LCShareHelperInit(request);
+    }
 
     if (!LCSharedUtils.certificatePassword && !isSideStore) {
 #if !TARGET_OS_SIMULATOR
@@ -319,6 +325,9 @@ NSString *LCRunGuestExtension(NSDictionary *request, int argc, char *argv[], cha
         return error ? @(error) : @"Unable to load the guest extension";
     }
     appExecutableHandle = handle;
+    if (isShare && !LCShareHelperLoaded(bundle)) {
+        return @"The app's screen share class was not found";
+    }
     
     appMain = getAppEntryPoint(handle);
     if (!appMain) {
@@ -599,6 +608,7 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
         SecItemGuestHooksInit();
         NSFMGuestHooksInit();
         initDead10ccFix();
+        LCShareAppInit(appBundle.bundleURL, [NSURL fileURLWithPath:newHomePath isDirectory:YES]);
     }
     if(isLiveProcess) {
         NSURLSCGuestHooksInit();
