@@ -158,7 +158,7 @@
 	<key>NSContactsUsageDescription</key>
 	<string>The guest app is requesting for this permission.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>The guest app is requesting for this permission.</string>
+	<string>Face ID is used to unlock the app.</string>
 	<key>NSFallDetectionUsageDescription</key>
 	<string>The guest app is requesting for this permission.</string>
 	<key>NSGKFriendListUsageDescription</key>
