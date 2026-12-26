@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import CryptoKit
 
 struct EggUpgrade: Identifiable {
 	let id: String
@@ -106,11 +105,5 @@ final class EggGame: ObservableObject {
 
 	static func formatRate(_ value: Double) -> String {
 		value < 10 && value != value.rounded(.down) ? String(format: "%.1f", value) : format(value)
-	}
-
-	static func checkPasscode(_ code: String) -> Bool {
-		let digest = SHA256.hash(data: Data("lc.egg.\(code)".utf8))
-		let hex = digest.map { String(format: "%02x", $0) }.joined()
-		return hex == "8366a2638e9e3b538a3d81380a42269390bb0eb69604f36db2e6269c47b3f88d"
 	}
 }

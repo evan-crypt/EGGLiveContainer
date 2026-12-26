@@ -61,15 +61,9 @@ private struct EggPopView: View {
 }
 
 struct EggClickerView: View {
-	var onUnlock: () -> Void
-
 	@StateObject private var game = EggGame()
 	@State private var pops: [EggPop] = []
 	@State private var isPressed = false
-	@State private var holdTriggered = false
-	@State private var holdTask: Task<Void, Never>?
-	@State private var showPasscode = false
-	@State private var didUnlock = false
 
 	private let ticker = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 	private let eggSize = CGSize(width: 210, height: 270)
@@ -97,16 +91,6 @@ struct EggClickerView: View {
 			}
 		}
 		.onReceive(ticker) { _ in game.tick(0.1) }
-		.sheet(isPresented: $showPasscode, onDismiss: {
-			holdTriggered = false
-			isPressed = false
-			if didUnlock { onUnlock() }
-		}) {
-			EggPasscodeView {
-				didUnlock = true
-				showPasscode = false
-			}
-		}
 	}
 
 	private var header: some View {
@@ -165,25 +149,10 @@ struct EggClickerView: View {
 	private var pressGesture: some Gesture {
 		DragGesture(minimumDistance: 0, coordinateSpace: .named("egg"))
 			.onChanged { _ in
-				guard !isPressed, !holdTriggered else { return }
-				isPressed = true
-				holdTask?.cancel()
-				holdTask = Task { @MainActor in
-					try? await Task.sleep(nanoseconds: 5_000_000_000)
-					guard !Task.isCancelled else { return }
-					holdTriggered = true
-					isPressed = false
-					UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-					showPasscode = true
-				}
+				if !isPressed { isPressed = true }
 			}
 			.onEnded { value in
-				holdTask?.cancel()
-				holdTask = nil
-				let wasHold = holdTriggered
 				isPressed = false
-				holdTriggered = false
-				guard !wasHold else { return }
 				tap(at: value.location)
 			}
 	}
