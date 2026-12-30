@@ -1,6 +1,9 @@
-# copy lc
-wget https://github.com/LiveContainer/dylibify/releases/download/1.0/dylibify
-chmod +x dylibify
+set -e
+
+# build dylibify
+git clone https://github.com/LiveContainer/dylibify dylibify-src
+git -C dylibify-src checkout 5daf713df9fb07724510490c88aa8e00061be14a
+clang dylibify-src/main.m -framework Foundation -fobjc-arc -o dylibify
 brew install ldid
 
 # move lc to working folder
@@ -67,10 +70,11 @@ mv ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/PlugIns/AltWidg
 mv ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/AltWidgetExtension ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
 
 # Sign
-rm -r .zsign_cache
-find payloadlc/Payload -type d -name "_CodeSignature" -exec rm -r {} +
-
 ldid -S.github/sidelc/LiveWidgetExtension_adhoc.xml ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
+
+# check binaries
+otool -hv ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore | grep -q DYLIB
+codesign -d ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore
 
 # package
 zip -r "$scheme+SideStore.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
